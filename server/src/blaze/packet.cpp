@@ -2,7 +2,11 @@
 #include "blaze/tdf.hpp"
 #include "utils/logger.hpp"
 #include <cstring>
+#ifdef _WIN32
+#include <winsock2.h>
+#else
 #include <arpa/inet.h>
+#endif
 
 namespace ds2::blaze {
 
