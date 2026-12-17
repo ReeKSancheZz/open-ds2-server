@@ -1,6 +1,10 @@
 #include "network/client_connection.hpp"
 #include "utils/logger.hpp"
+#ifdef _WIN32
+#include <winsock2.h>
+#else
 #include <arpa/inet.h>
+#endif
 
 namespace ds2::network {
 
