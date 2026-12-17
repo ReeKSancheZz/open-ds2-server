@@ -51,28 +51,38 @@ set(OPENSSL_LIB_DIR ${OPENSSL_INSTALL_DIR}/lib)
 # Download and build OpenSSL 1.1.1
 # IMPORTANT: We must enable SSLv3 because Dead Space 2 uses SSLv3 protocol
 # This is insecure but required for compatibility with this 2011 game
-ExternalProject_Add(openssl_external
-    URL https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz
-    URL_HASH SHA256=cf3098950cb4d853ad95c0841f1f9c6d3dc102dccfcacd521d93925208b76ac8
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-    PREFIX ${OPENSSL_PREFIX}
-    CONFIGURE_COMMAND <SOURCE_DIR>/config
-        --prefix=${OPENSSL_INSTALL_DIR}
-        --openssldir=${OPENSSL_INSTALL_DIR}/ssl
-        no-shared
-        no-tests
-        enable-ssl3
-        enable-ssl3-method
-        enable-weak-ssl-ciphers
-        -fPIC
-    BUILD_COMMAND make -j4
-    INSTALL_COMMAND make install_sw
-    BUILD_IN_SOURCE 1
-    LOG_DOWNLOAD ON
-    LOG_CONFIGURE ON
-    LOG_BUILD ON
-    LOG_INSTALL ON
-)
+if(WIN32)
+    # OpenSSL 1.1.1w supports MinGW; use its Windows target and make utility.
+    ExternalProject_Add(openssl_external
+        URL https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz
+        URL_HASH SHA256=cf3098950cb4d853ad95c0841f1f9c6d3dc102dccfcacd521d93925208b76ac8
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        PREFIX ${OPENSSL_PREFIX}
+        CONFIGURE_COMMAND perl Configure mingw64
+            --prefix=${OPENSSL_INSTALL_DIR}
+            --openssldir=${OPENSSL_INSTALL_DIR}/ssl
+            no-shared no-tests enable-ssl3 enable-ssl3-method enable-weak-ssl-ciphers
+        BUILD_COMMAND mingw32-make -j4
+        INSTALL_COMMAND mingw32-make install_sw
+        BUILD_IN_SOURCE 1
+        LOG_DOWNLOAD ON LOG_CONFIGURE ON LOG_BUILD ON LOG_INSTALL ON
+    )
+else()
+    ExternalProject_Add(openssl_external
+        URL https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz
+        URL_HASH SHA256=cf3098950cb4d853ad95c0841f1f9c6d3dc102dccfcacd521d93925208b76ac8
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        PREFIX ${OPENSSL_PREFIX}
+        CONFIGURE_COMMAND <SOURCE_DIR>/config
+            --prefix=${OPENSSL_INSTALL_DIR}
+            --openssldir=${OPENSSL_INSTALL_DIR}/ssl
+            no-shared no-tests enable-ssl3 enable-ssl3-method enable-weak-ssl-ciphers -fPIC
+        BUILD_COMMAND make -j4
+        INSTALL_COMMAND make install_sw
+        BUILD_IN_SOURCE 1
+        LOG_DOWNLOAD ON LOG_CONFIGURE ON LOG_BUILD ON LOG_INSTALL ON
+    )
+endif()
 
 # Create minimal openssl.cnf after OpenSSL is built (needed for cert generation)
 file(WRITE ${CMAKE_BINARY_DIR}/openssl.cnf.in 
@@ -185,9 +195,13 @@ target_link_libraries(ds2-server PRIVATE
     ${OPENSSL_LIB_DIR}/libssl.a
     ${OPENSSL_LIB_DIR}/libcrypto.a
     spdlog::spdlog
-    pthread
-    dl  # Required by OpenSSL on Linux
 )
+
+if(WIN32)
+    target_link_libraries(ds2-server PRIVATE ws2_32)
+else()
+    target_link_libraries(ds2-server PRIVATE pthread dl)
+endif()
 
 # Define ASIO_STANDALONE to use without Boost
 target_compile_definitions(ds2-server PRIVATE
