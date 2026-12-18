@@ -48,6 +48,9 @@ bool Config::loadFromFile(const std::string& path) {
         else if (key == "blaze_host") {
             m_config.blaze_host = value;
         }
+        else if (key == "blaze_advertise_host") {
+            m_config.blaze_advertise_host = value;
+        }
         else if (key == "blaze_port") {
             m_config.blaze_port = static_cast<uint16_t>(std::stoi(value));
         }
@@ -82,6 +85,7 @@ bool Config::saveToFile(const std::string& path) {
     
     file << "# Blaze Server (main game server)\n";
     file << "blaze_host = " << m_config.blaze_host << "\n";
+    file << "blaze_advertise_host = " << m_config.blaze_advertise_host << "\n";
     file << "blaze_port = " << m_config.blaze_port << "\n\n";
     
     file << "# QoS Server (NAT detection)\n";
