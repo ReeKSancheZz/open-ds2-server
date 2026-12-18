@@ -2,16 +2,15 @@ name: Windows x64 build
 
 on:
   push:
-    branches: [ main, master ]
-  pull_request:
+    branches: [ main, master, chatgpt/windows-rc4-build ]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-windows:
     runs-on: windows-latest
-    defaults:
-      run:
-        shell: msys2 {0}
     steps:
       - name: Check out repository and submodules
         uses: actions/checkout@v4
@@ -26,31 +25,48 @@ jobs:
           install: >-
             mingw-w64-x86_64-toolchain
             mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
             mingw-w64-x86_64-make
+            mingw-w64-x86_64-perl
             make
-            perl
             git
+            tar
 
       - name: Configure
-        run: cmake -S server -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build
-        run: cmake --build build --parallel 4
-
-      - name: Package executable and runtime
+        shell: msys2 {0}
         run: |
-          mkdir -p package
-          cp build/ds2-server.exe package/
-          cp /mingw64/bin/libstdc++-6.dll package/
-          cp /mingw64/bin/libgcc_s_seh-1.dll package/
-          cp /mingw64/bin/libwinpthread-1.dll package/
-          cp server/README.md package/README.txt
+          cmake -S server -B build -G "MinGW Makefiles" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_MAKE_PROGRAM=mingw32-make
+
+      - name: Build server and bundled OpenSSL
+        shell: msys2 {0}
+        run: cmake --build build --target ds2-server --parallel 4
+
+      - name: Package executable and certificate
+        shell: pwsh
+        run: |
+          $exe = "build/ds2-server.exe"
+          if (!(Test-Path $exe)) { throw "Build did not produce ds2-server.exe" }
+          New-Item -ItemType Directory -Force -Path package/certs | Out-Null
+          Copy-Item $exe package/ds2-server.exe
+          $openssl = "build/openssl/install/bin/openssl.exe"
+          if (!(Test-Path $openssl)) { throw "Bundled OpenSSL executable missing" }
+          & $openssl genrsa -out package/certs/server.key 2048
+          if ($LASTEXITCODE -ne 0) { throw "Private-key generation failed" }
+          & $openssl req -new -x509 -key package/certs/server.key -out package/certs/server.crt -days 365 -subj "/CN=gosredirector.online.ea.com"
+          if ($LASTEXITCODE -ne 0) { throw "Certificate generation failed" }
+          @'
+          Dead Space 2 server - Windows x64
+          Run ds2-server.exe from this folder. Keep the certs folder beside it.
+          Configure the Windows hosts file as described in server/README.md.
+          RC4 is insecure and should only be used for isolated testing.
+          '@ | Set-Content package/README-WINDOWS.txt
+          Compress-Archive -Path package/* -DestinationPath ds2-server-windows-x64.zip -Force
 
       - name: Upload Windows x64 build
         uses: actions/upload-artifact@v4
         with:
           name: ds2-server-windows-x64
-          path: package/
+          path: ds2-server-windows-x64.zip
           if-no-files-found: error
           retention-days: 30
