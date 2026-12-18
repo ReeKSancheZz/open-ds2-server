@@ -1,20 +1,18 @@
 name: Windows build (OpenSSL 1.1.1w)
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [ main, master, "ci/**" ]
+    paths:
+      - "server/**"
+      - ".gitmodules"
+      - ".github/workflows/windows-build.yml"
   pull_request:
     paths:
       - "server/**"
       - ".gitmodules"
       - ".github/workflows/windows-build.yml"
-  push:
-    branches:
-      - main
-      - "ci/**"
-    paths:
-      - "server/**"
-      - ".gitmodules"
-      - ".github/workflows/windows-build.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -51,14 +49,20 @@ jobs:
         shell: msys2 {0}
         run: cmake --build server/build --parallel 4
 
-      - name: Verify executable
+      - name: Package executable and Windows runtime
         shell: msys2 {0}
-        run: test -f server/build/ds2-server.exe
+        run: |
+          mkdir -p package
+          cp server/build/ds2-server.exe package/
+          cp /mingw64/bin/libstdc++-6.dll package/
+          cp /mingw64/bin/libgcc_s_seh-1.dll package/
+          cp /mingw64/bin/libwinpthread-1.dll package/
+          cp server/README.md package/README.txt
 
-      - name: Upload Windows server executable
+      - name: Upload Windows x64 build
         uses: actions/upload-artifact@v4
         with:
           name: ds2-server-windows-openssl-1.1.1w
-          path: server/build/ds2-server.exe
+          path: package/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
