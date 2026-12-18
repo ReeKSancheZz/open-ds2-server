@@ -192,6 +192,8 @@ target_link_libraries(ds2-server PRIVATE
 
 if(WIN32)
     target_link_libraries(ds2-server PRIVATE ws2_32 mswsock gdi32 advapi32 user32 crypt32)
+    # Produce a self-contained executable (no MinGW runtime DLLs required).
+    target_link_options(ds2-server PRIVATE -static -static-libgcc -static-libstdc++)
 else()
     target_link_libraries(ds2-server PRIVATE pthread dl)
 endif()
