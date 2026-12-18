@@ -38,7 +38,9 @@ static void ssl_info_callback(const SSL* ssl, int where, int ret) {
         // Log the negotiated version
         int version = SSL_version(ssl);
         const char* version_str = SSL_get_version(ssl);
-        LOG_INFO("SSL handshake done - Version: {} (0x{:04X})", version_str, version);
+        const SSL_CIPHER* cipher = SSL_get_current_cipher(const_cast<SSL*>(ssl));
+        LOG_INFO("SSL handshake done - Version: {} (0x{:04X}), cipher: {}",
+            version_str, version, cipher ? SSL_CIPHER_get_name(cipher) : "none");
     }
 }
 
@@ -234,16 +236,25 @@ bool SSLServer::configureSsl(const std::string& certPath, const std::string& key
             SSL_OP_NO_TLSv1_1 | 
             SSL_OP_NO_TLSv1_2);
         
-        // Use a cipher list compatible with 2011-era clients
-        // Include ALL ciphers for maximum compatibility
-        const char* cipherList = "ALL:COMPLEMENTOFALL";
-        
-        if (!SSL_CTX_set_cipher_list(ctx, cipherList)) {
-            LOG_WARN("Could not set cipher list 'ALL:COMPLEMENTOFALL', trying 'ALL'");
-            if (!SSL_CTX_set_cipher_list(ctx, "ALL")) {
-                LOG_WARN("Could not set cipher list 'ALL', using DEFAULT");
-                SSL_CTX_set_cipher_list(ctx, "DEFAULT");
-            }
+        // Dead Space 2's legacy client advertises only the two RSA/RC4 suites:
+        // 0x0005 TLS_RSA_WITH_RC4_128_SHA and 0x0004 TLS_RSA_WITH_RC4_128_MD5.
+        // OpenSSL 1.1.1 must be built with enable-weak-ssl-ciphers for RC4 support.
+        // This intentionally lowers the security level for this isolated legacy server.
+        SSL_CTX_set_security_level(ctx, 0);
+        const char* cipherList = "RC4-SHA:RC4-MD5";
+        if (SSL_CTX_set_cipher_list(ctx, cipherList) != 1) {
+            unsigned long sslErr = ERR_get_error();
+            char errText[256] = {};
+            ERR_error_string_n(sslErr, errText, sizeof(errText));
+            LOG_ERROR("Failed to enable required DS2 RC4 ciphers '{}': {}", cipherList, errText);
+            return false;
+        }
+        LOG_INFO("Legacy cipher suites enabled: {}", cipherList);
+        STACK_OF(SSL_CIPHER)* configuredCiphers = SSL_CTX_get_ciphers(ctx);
+        for (int i = 0; configuredCiphers && i < sk_SSL_CIPHER_num(configuredCiphers); ++i) {
+            const SSL_CIPHER* cipher = sk_SSL_CIPHER_value(configuredCiphers, i);
+            if (cipher) LOG_DEBUG("Configured cipher: {} (0x{:04X})",
+                SSL_CIPHER_get_name(cipher), SSL_CIPHER_get_protocol_id(cipher));
         }
         
         // DON'T use Asio's set_options as it may re-add NO_SSLv3
