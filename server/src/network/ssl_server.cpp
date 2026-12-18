@@ -234,17 +234,26 @@ bool SSLServer::configureSsl(const std::string& certPath, const std::string& key
             SSL_OP_NO_TLSv1_1 | 
             SSL_OP_NO_TLSv1_2);
         
-        // Use a cipher list compatible with 2011-era clients
-        // Include ALL ciphers for maximum compatibility
-        const char* cipherList = "ALL:COMPLEMENTOFALL";
-        
+        // Dead Space 2's 2011 client offers only the two RSA/RC4 suites
+        // TLS_RSA_WITH_RC4_128_SHA (0x0005) and TLS_RSA_WITH_RC4_128_MD5 (0x0004).
+        // OpenSSL's default security level rejects RC4, even when the cipher is
+        // present in the cipher list. Lower the level on this server context only
+        // and explicitly enable the exact legacy suites the client advertises.
+        // This is intentionally limited to this compatibility server; do not
+        // change the machine-wide OpenSSL configuration.
+        SSL_CTX_set_security_level(ctx, 0);
+
+        const char* cipherList = "RC4-SHA:RC4-MD5:@SECLEVEL=0";
         if (!SSL_CTX_set_cipher_list(ctx, cipherList)) {
-            LOG_WARN("Could not set cipher list 'ALL:COMPLEMENTOFALL', trying 'ALL'");
-            if (!SSL_CTX_set_cipher_list(ctx, "ALL")) {
-                LOG_WARN("Could not set cipher list 'ALL', using DEFAULT");
-                SSL_CTX_set_cipher_list(ctx, "DEFAULT");
-            }
+            unsigned long sslErr = ERR_get_error();
+            char errBuf[256] = {};
+            ERR_error_string_n(sslErr, errBuf, sizeof(errBuf));
+            LOG_ERROR("Could not enable Dead Space 2 legacy RC4 cipher suites '{}': {}",
+                cipherList, errBuf);
+            return false;
         }
+
+        LOG_INFO("Legacy cipher compatibility enabled: RC4-SHA, RC4-MD5 (security level 0)");
         
         // DON'T use Asio's set_options as it may re-add NO_SSLv3
         // Just set the minimal necessary options directly
