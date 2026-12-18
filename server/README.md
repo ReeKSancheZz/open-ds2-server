@@ -61,6 +61,8 @@ make -j$(nproc)
 
 The first build will take several minutes as it downloads and compiles OpenSSL 1.1.1w. Subsequent builds will be faster.
 
+The bundled OpenSSL is configured with legacy cipher support for compatibility testing. The server allows all cipher suites compiled into OpenSSL at security level 0; this is intentionally insecure and should only be exposed on a private test network. A real game ClientHello capture is still needed to confirm the exact negotiated protocol and cipher.
+
 ## SSL Certificates
 
 The server requires SSL certificates for the Blaze protocol connections.
@@ -111,6 +113,9 @@ redirector_host = 0.0.0.0
 redirector_port = 42127
 
 blaze_host = 0.0.0.0
+# Address sent to the game by the redirector. Use 127.0.0.1 for same-PC testing,
+# or the server PC's LAN/public IPv4 address for other players.
+blaze_advertise_host = 127.0.0.1
 blaze_port = 10041
 
 qos_host = 0.0.0.0
