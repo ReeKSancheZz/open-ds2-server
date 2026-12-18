@@ -98,13 +98,6 @@ x509_extensions    = v3_ca
 basicConstraints = CA:TRUE
 ")
 
-add_custom_command(TARGET openssl_external POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${OPENSSL_INSTALL_DIR}/ssl
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different 
-        ${CMAKE_BINARY_DIR}/openssl.cnf.in 
-        ${OPENSSL_INSTALL_DIR}/ssl/openssl.cnf
-    COMMENT "Creating minimal openssl.cnf for certificate generation"
-)
 
 # Create imported targets for OpenSSL
 add_library(OpenSSL::SSL STATIC IMPORTED GLOBAL)
@@ -212,6 +205,14 @@ target_compile_definitions(ds2-server PRIVATE
 # =============================================================================
 # Install
 # =============================================================================
+
+add_custom_command(TARGET ds2-server POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${OPENSSL_INSTALL_DIR}/ssl
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_BINARY_DIR}/openssl.cnf.in
+        ${OPENSSL_INSTALL_DIR}/ssl/openssl.cnf
+    COMMENT "Creating minimal openssl.cnf for certificate generation"
+)
 
 install(TARGETS ds2-server DESTINATION bin)
 
