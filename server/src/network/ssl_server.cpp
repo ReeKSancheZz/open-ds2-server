@@ -236,12 +236,13 @@ bool SSLServer::configureSsl(const std::string& certPath, const std::string& key
             SSL_OP_NO_TLSv1_1 | 
             SSL_OP_NO_TLSv1_2);
         
-        // Dead Space 2's legacy client advertises only the two RSA/RC4 suites:
-        // 0x0005 TLS_RSA_WITH_RC4_128_SHA and 0x0004 TLS_RSA_WITH_RC4_128_MD5.
-        // OpenSSL 1.1.1 must be built with enable-weak-ssl-ciphers for RC4 support.
-        // This intentionally lowers the security level for this isolated legacy server.
+        // Permit the full set of cipher suites compiled into the bundled OpenSSL,
+        // including legacy suites such as RC4 (enabled at build time). We do not
+        // yet have a packet capture proving which suites every DS2 client offers;
+        // restricting this to RC4 alone can reject clients that offer AES/3DES.
+        // Security level 0 is intentionally limited to this legacy game server.
         SSL_CTX_set_security_level(ctx, 0);
-        const char* cipherList = "RC4-SHA:RC4-MD5";
+        const char* cipherList = "ALL:@SECLEVEL=0";
         if (SSL_CTX_set_cipher_list(ctx, cipherList) != 1) {
             unsigned long sslErr = ERR_get_error();
             char errText[256] = {};
