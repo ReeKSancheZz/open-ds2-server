@@ -1,17 +1,25 @@
-name: Windows x64 build
+name: Windows build (OpenSSL 1.1.1w)
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, "ci/**" ]
+    paths:
+      - "server/**"
+      - ".gitmodules"
+      - ".github/workflows/windows-build.yml"
   pull_request:
+    paths:
+      - "server/**"
+      - ".gitmodules"
+      - ".github/workflows/windows-build.yml"
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-windows:
     runs-on: windows-latest
-    defaults:
-      run:
-        shell: msys2 {0}
     steps:
       - name: Check out repository and submodules
         uses: actions/checkout@v4
@@ -24,24 +32,28 @@ jobs:
           msystem: MINGW64
           update: true
           install: >-
+            git
+            perl
             mingw-w64-x86_64-toolchain
             mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
             mingw-w64-x86_64-make
-            make
-            perl
-            git
 
       - name: Configure
-        run: cmake -S server -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+        shell: msys2 {0}
+        run: |
+          cmake -S server -B server/build -G "MinGW Makefiles" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_EXE_LINKER_FLAGS="-static-libgcc -static-libstdc++"
 
-      - name: Build
-        run: cmake --build build --parallel 4
+      - name: Build (bundles OpenSSL 1.1.1w)
+        shell: msys2 {0}
+        run: cmake --build server/build --parallel 4
 
-      - name: Package executable and runtime
+      - name: Package executable and Windows runtime
+        shell: msys2 {0}
         run: |
           mkdir -p package
-          cp build/ds2-server.exe package/
+          cp server/build/ds2-server.exe package/
           cp /mingw64/bin/libstdc++-6.dll package/
           cp /mingw64/bin/libgcc_s_seh-1.dll package/
           cp /mingw64/bin/libwinpthread-1.dll package/
@@ -50,7 +62,7 @@ jobs:
       - name: Upload Windows x64 build
         uses: actions/upload-artifact@v4
         with:
-          name: ds2-server-windows-x64
+          name: ds2-server-windows-openssl-1.1.1w
           path: package/
           if-no-files-found: error
           retention-days: 30
