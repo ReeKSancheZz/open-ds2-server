@@ -198,7 +198,7 @@ target_link_libraries(ds2-server PRIVATE
 )
 
 if(WIN32)
-    target_link_libraries(ds2-server PRIVATE ws2_32 gdi32 advapi32 user32 crypt32)
+    target_link_libraries(ds2-server PRIVATE ws2_32 mswsock gdi32 advapi32 user32 crypt32)
 else()
     target_link_libraries(ds2-server PRIVATE pthread dl)
 endif()
