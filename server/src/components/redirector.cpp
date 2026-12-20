@@ -56,9 +56,16 @@ std::unique_ptr<blaze::Packet> Redirector::handleGetServerInstance(
     }
     
     // Convert host to IP address
-    struct in_addr addr;
-    inet_pton(AF_INET, m_blazeHost.c_str(), &addr);
+    struct in_addr addr{};
+    if (inet_pton(AF_INET, m_blazeHost.c_str(), &addr) != 1) {
+        LOG_ERROR("[Redirector] Invalid advertised IPv4 address: {}", m_blazeHost);
+        return createError(request, blaze::BlazeError::ERR_INVALID_PARAM);
+    }
     uint32_t ip = ntohl(addr.s_addr);
+    if (ip == 0) {
+        LOG_ERROR("[Redirector] Refusing to advertise 0.0.0.0; set blaze_advertise_host to a reachable IPv4 address");
+        return createError(request, blaze::BlazeError::ERR_INVALID_PARAM);
+    }
     
     // Build response
     // The client expects:
