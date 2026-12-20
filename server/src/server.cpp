@@ -66,7 +66,9 @@ void Server::setupComponents() {
     
     // Create and configure Redirector
     auto redirector = std::make_shared<components::Redirector>();
-    redirector->setBlazeServerAddress(m_config.blaze_host, m_config.blaze_port);
+    // The bind address (often 0.0.0.0) is not a usable destination for clients.
+    // Advertise the separately configured address that the game can actually reach.
+    redirector->setBlazeServerAddress(m_config.blaze_advertise_host, m_config.blaze_port);
     registry.registerComponent(redirector);
     
     // Create Authentication

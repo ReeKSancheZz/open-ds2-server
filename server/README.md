@@ -65,6 +65,11 @@ The first build will take several minutes as it downloads and compiles OpenSSL 1
 
 The server requires SSL certificates for the Blaze protocol connections.
 
+The `blaze_host` setting controls where the Blaze listener binds (normally `0.0.0.0`).
+The separate `blaze_advertise_host` setting is the IPv4 address returned to the game by
+the redirector. Never set the advertised address to `0.0.0.0`. For same-PC testing use
+`127.0.0.1`; for other players use an address reachable from their machines.
+
 ### Generate Self-Signed Certificates
 
 Use the bundled OpenSSL to generate certificates:
@@ -111,6 +116,9 @@ redirector_host = 0.0.0.0
 redirector_port = 42127
 
 blaze_host = 0.0.0.0
+# Address returned to the game (not the bind address).
+# Use 127.0.0.1 for same-PC testing, or the server PC LAN/public IPv4 for remote players.
+blaze_advertise_host = 127.0.0.1
 blaze_port = 10041
 
 qos_host = 0.0.0.0
