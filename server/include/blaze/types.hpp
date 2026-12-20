@@ -232,7 +232,10 @@ struct ServerConfig {
     uint16_t redirector_port = 42127;
     
     // Blaze server settings
+    // Interface to bind on; use 0.0.0.0 to listen on all interfaces.
     std::string blaze_host = "0.0.0.0";
+    // Reachable IPv4 address returned to the game by the redirector.
+    std::string blaze_advertise_host = "127.0.0.1";
     uint16_t blaze_port = 10041;
     
     // QoS server settings  
